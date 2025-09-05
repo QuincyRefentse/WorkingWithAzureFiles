@@ -1,0 +1,90 @@
+﻿@model FileListViewModel
+@{
+    ViewData["Title"] = "Azure Files";
+}
+
+<h2>Azure Files</h2>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<div class="mb-3">
+    <form asp-action="Upload" method="post" enctype="multipart/form-data" class="d-inline">
+        <input type="hidden" name="dir" value="@Model.CurrentDirectory" />
+        <input type="file" name="file" />
+        <button type="submit" class="btn btn-primary btn-sm">Upload</button>
+        @Html.AntiForgeryToken()
+    </form>
+
+    <form asp-action="CreateDirectory" method="post" class="d-inline ms-2">
+        <input type="hidden" name="dir" value="@Model.CurrentDirectory" />
+        <input type="text" name="newDirName" placeholder="New folder name" />
+        <button type="submit" class="btn btn-secondary btn-sm">Create Folder</button>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th style="width:140px;">Size</th>
+            <th style="width:200px;">Modified</th>
+            <th style="width:220px;"></th>
+        </tr>
+    </thead>
+    <tbody>
+        @{
+            if (!string.IsNullOrEmpty(Model.CurrentDirectory))
+            {
+                var parts = Model.CurrentDirectory.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries).ToList();
+                parts.RemoveAt(parts.Count - 1);
+                var parent = string.Join('/', parts);
+                <tr>
+                    <td colspan="4"><a asp-action="Index" asp-route-dir="@parent">⬅️ Up one level</a></td>
+                </tr>
+            }
+        }
+
+        @foreach (var item in Model.Items)
+        {
+            if (item.IsDirectory)
+            {
+                var sub = string.IsNullOrEmpty(Model.CurrentDirectory) ? item.Name : $"{Model.CurrentDirectory}/{item.Name}";
+                <tr>
+                    <td>📁 <a asp-action="Index" asp-route-dir="@sub">@item.Name</a></td>
+                    <td>—</td>
+                    <td>@item.LastModified?.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</td>
+                    <td></td>
+                </tr>
+            }
+            else
+            {
+                <tr>
+                    <td>📄 @item.Name</td>
+                    <td>@(item.Size.HasValue ? string.Format("{0:N0} bytes", item.Size.Value) : "—")</td>
+                    <td>@item.LastModified?.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</td>
+                    <td>
+                        <a class="btn btn-sm btn-outline-primary"
+                           asp-action="Download"
+                           asp-route-name="@item.Name"
+                           asp-route-dir="@Model.CurrentDirectory">Download</a>
+
+                        <form asp-action="Delete" method="post" class="d-inline">
+                            <input type="hidden" name="name" value="@item.Name" />
+                            <input type="hidden" name="dir" value="@Model.CurrentDirectory" />
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
